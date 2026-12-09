@@ -64,7 +64,7 @@ SELECT
     UPPER(TRIM(r.c07))                                  AS state,
     UPPER(TRIM(r.c08))                                  AS country_raw,
     c.country_code                                      AS country_code,
-    TRY_TO_NUMBER(r.c09)                                AS post_code,   -- c09 only if header carries Post_Code
+    TRY_TO_NUMBER(r.c09)                                AS post_code,   -- NULL when the file has no Post_Code column
     TRY_TO_DATE(LPAD(r.c10, 8, '0'), 'DDMMYYYY')        AS dob,
     UPPER(TRIM(r.c11))                                  AS is_active,
     DATEDIFF('year', TRY_TO_DATE(LPAD(r.c10, 8, '0'), 'DDMMYYYY'), r._file_date)
@@ -74,11 +74,9 @@ SELECT
              COALESCE(TRY_TO_DATE(r.c04,'YYYYMMDD'), TRY_TO_DATE(r.c03,'YYYYMMDD')),
              r._file_date) > 90                         AS stale_member,
     r._file_name, r._file_row_no, r._file_date, CURRENT_TIMESTAMP()
-FROM SKYPOINTS.RAW.RAW_MEMBER_FILE r
+FROM SKYPOINTS.RAW.VW_RAW_MEMBER_NORMALISED r
 LEFT JOIN REF_COUNTRY c ON c.source_code = UPPER(TRIM(r.c08))
 WHERE r.record_type = 'D'
   AND r._file_date  = :file_date;
--- NOTE: the column positions above assume the 11-column layout (with Post Code).
--- The sample file has a 10-column header (no Post Code); the Python reference
--- pipeline resolves columns BY HEADER NAME, which is the safer production choice.
--- In Snowflake, generate this SELECT from the header row (see docs/design.md).
+-- Column positions are resolved per file by VW_RAW_MEMBER_NORMALISED (header-driven), so the
+-- 10-column sample and the 11-column spec both load correctly.

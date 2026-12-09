@@ -35,6 +35,25 @@ CREATE TABLE IF NOT EXISTS RAW_MEMBER_FILE (
 )
 CLUSTER BY (_file_date);
 
+
+-- Layout normaliser. The design doc says 11 columns (with Post Code) but the sample header has 10.
+-- Rather than trust column POSITION, read each file's own |H| row: if it names Post_Code the file
+-- is the 11-column layout, otherwise DOB/Is_Active shift left. Downstream SQL always sees
+-- c09 = post code (NULL if absent), c10 = DOB, c11 = Is_Active.
+CREATE OR REPLACE VIEW VW_RAW_MEMBER_NORMALISED AS
+WITH layout AS (
+    SELECT _file_name,
+           BOOLOR_AGG(UPPER(c09) = 'POST_CODE' OR UPPER(c10) = 'POST_CODE') AS has_post_code
+    FROM RAW_MEMBER_FILE WHERE record_type = 'H' GROUP BY _file_name
+)
+SELECT r.record_type, r.c01, r.c02, r.c03, r.c04, r.c05, r.c06, r.c07, r.c08,
+       IFF(COALESCE(l.has_post_code, FALSE), r.c09, NULL)  AS c09,
+       IFF(COALESCE(l.has_post_code, FALSE), r.c10, r.c09) AS c10,
+       IFF(COALESCE(l.has_post_code, FALSE), r.c11, r.c10) AS c11,
+       r._file_name, r._file_row_no, r._file_date, r._loaded_at
+FROM RAW_MEMBER_FILE r
+LEFT JOIN layout l USING (_file_name);
+
 -- JSON feed: keep the document whole in a VARIANT; flatten later.
 CREATE TABLE IF NOT EXISTS RAW_REDEMPTION_FEED (
     payload       VARIANT,

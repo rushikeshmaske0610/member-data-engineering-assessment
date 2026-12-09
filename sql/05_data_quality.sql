@@ -23,7 +23,7 @@ BEGIN
          (SELECT DISTINCT _file_name FROM SKYPOINTS.RAW.RAW_MEMBER_FILE WHERE _file_date = :P_FILE_DATE);  -- rerun-safe
 
   INSERT INTO SKYPOINTS.DQ.DQ_REJECT (file_name,file_row_no,feed,rule,severity,member_id,bad_value)
-  WITH r AS (SELECT * FROM SKYPOINTS.RAW.RAW_MEMBER_FILE WHERE record_type='D' AND _file_date = :P_FILE_DATE)
+  WITH r AS (SELECT * FROM SKYPOINTS.RAW.VW_RAW_MEMBER_NORMALISED WHERE record_type='D' AND _file_date = :P_FILE_DATE)
   -- ---- mandatory fields (spec: name, id, enrollment date) ----
   SELECT _file_name,_file_row_no,'members','mandatory_member_name','ERROR',c02,NULL FROM r WHERE NULLIF(TRIM(c01),'') IS NULL
   UNION ALL SELECT _file_name,_file_row_no,'members','mandatory_member_id','ERROR',c02,NULL FROM r WHERE NULLIF(TRIM(c02),'') IS NULL
@@ -59,8 +59,11 @@ BEGIN
 
   -- ---- file-level circuit breaker ----
   SELECT COUNT(*) INTO :v_total FROM SKYPOINTS.RAW.RAW_MEMBER_FILE WHERE record_type='D' AND _file_date = :P_FILE_DATE;
-  SELECT COUNT(DISTINCT file_row_no), 0 INTO :v_err, :v_warn FROM SKYPOINTS.DQ.DQ_REJECT d
+  SELECT COUNT(DISTINCT file_row_no) INTO :v_err FROM SKYPOINTS.DQ.DQ_REJECT d
     WHERE feed='members' AND severity='ERROR' AND file_name IN
+          (SELECT DISTINCT _file_name FROM SKYPOINTS.RAW.RAW_MEMBER_FILE WHERE _file_date = :P_FILE_DATE);
+  SELECT COUNT(DISTINCT file_row_no) INTO :v_warn FROM SKYPOINTS.DQ.DQ_REJECT
+    WHERE feed='members' AND severity='WARN' AND file_name IN
           (SELECT DISTINCT _file_name FROM SKYPOINTS.RAW.RAW_MEMBER_FILE WHERE _file_date = :P_FILE_DATE);
   v_rate := IFF(v_total = 0, 0, v_err / v_total);
   v_status := IFF(v_rate > :P_MAX_REJECT_RATE, 'FAILED', 'PASSED');
