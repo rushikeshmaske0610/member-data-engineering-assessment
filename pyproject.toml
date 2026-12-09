@@ -1,0 +1,9 @@
+[project]
+name = "skypoints-dq"
+version = "0.1.0"
+description = "SkyPoints loyalty ETL with built-in data quality framework"
+requires-python = ">=3.10"
+dependencies = []   # stdlib only: the reference pipeline runs anywhere
+
+[tool.setuptools.packages.find]
+where = ["src"]
