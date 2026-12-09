@@ -4,9 +4,9 @@
 USE SCHEMA SKYPOINTS.STG;
 
 CREATE TABLE IF NOT EXISTS STG_MEMBER (
-    member_name        VARCHAR(255)  NOT NULL,
-    member_id          VARCHAR(18)   NOT NULL,
-    enrollment_date    DATE          NOT NULL,
+    member_name        VARCHAR(255),        -- nullable here: DQ rules (not DDL) decide pass/reject
+    member_id          VARCHAR(18),
+    enrollment_date    DATE,
     last_flight_date   DATE,
     tier_code          CHAR(5),
     agent_name         VARCHAR(255),
