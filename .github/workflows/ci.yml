@@ -1,0 +1,16 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix: { python: ["3.10", "3.12"] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "${{ matrix.python }}" }
+      - run: make test
+      - run: make demo
+      - name: Upload DQ report
+        uses: actions/upload-artifact@v4
+        with: { name: dq-report-${{ matrix.python }}, path: out/ }
